@@ -9,7 +9,7 @@ In the video everything is created by hand in the Azure portal. The script here 
 | File | What |
 |---|---|
 | `deploy.ps1` | Deploys everything: the Azure resources, the image, the Kubernetes objects, then asks the agent a question |
-| `cleanup.ps1` | Deletes the resource group, then purges the deleted Foundry resource |
+| `cleanup.ps1` | Deletes the Log Analytics workspace and the resource group, then purges the deleted Foundry resource |
 | `app/agent.py` | The agent: sign-in, two tools, the loop, a small web server |
 | `app/Dockerfile` | The image. `az acr build` builds it in Azure, so you need no Docker |
 | `k8s/agent.yaml` | Namespace, service account, deployment, service |
@@ -24,7 +24,23 @@ In the video everything is created by hand in the Azure portal. The script here 
 * A Foundry resource that accepts Microsoft Entra sign-in only, with one `gpt-5-mini` deployment
 * An Azure Container Registry (Basic)
 * An AKS cluster with one node, the OIDC issuer and workload identity turned on, and Container Insights
+* A Log Analytics workspace and a data collection rule, for Container Insights
 * A managed identity with a federated credential for the Kubernetes service account, and the role **Cognitive Services OpenAI User** on the Foundry resource
+
+## What it costs
+
+Pay-as-you-go list prices in East US 2, in USD, read in December 2026. A month is 730 hours.
+
+| A month | One node | Two nodes |
+|---|---|---|
+| Nodes (`Standard_D2s_v5`) | 70.08 | 140.16 |
+| OS disks | 17.92 | 35.84 |
+| Load balancer | 18.25 | 18.25 |
+| Two public IP addresses | 7.30 | 7.30 |
+| Container registry (Basic) | 5.06 | 5.06 |
+| **Total** | **about 119** | **about 207** |
+
+Not in the total: the logs (2.76 per GB) and the model's tokens (`gpt-5-mini`: 0.25 per million in, 2.00 per million out). Check the current prices and your own bill.
 
 ## What you need
 
@@ -101,4 +117,4 @@ CPU is a simple signal, not the best one for an agent, which spends most of its 
 ./cleanup.ps1
 ```
 
-It deletes the whole resource group, then purges the Foundry resource, which Azure otherwise keeps for 48 hours.
+It deletes the Log Analytics workspace permanently (Azure otherwise keeps it for 14 days), deletes the whole resource group, then purges the Foundry resource, which Azure otherwise keeps for 48 hours. With `-KeepDeleted` both stay recoverable. If you deployed to another group, add `-ResourceGroup <name>`.
