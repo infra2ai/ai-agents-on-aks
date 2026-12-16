@@ -1,0 +1,69 @@
+# Replace the three values in angle brackets: CLIENT_ID (managed identity), REGISTRY (container registry), FOUNDRY (Foundry resource).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agents
+---
+# The Kubernetes side of the identity: pods that use this account can sign in as the managed identity.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-sa
+  namespace: agents
+  annotations:
+    azure.workload.identity/client-id: "<CLIENT_ID>"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent
+  namespace: agents
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: agent-sa
+      containers:
+        - name: agent
+          image: <REGISTRY>.azurecr.io/agent:v1
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MODEL_ENDPOINT
+              value: https://<FOUNDRY>.openai.azure.com/openai/v1/
+            - name: MODEL_DEPLOYMENT
+              value: gpt-5-mini
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: NODE_NAME
+              valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+---
+# A public address, for the test only: there is no sign-in on it, so anyone who finds it can spend your tokens.
+apiVersion: v1
+kind: Service
+metadata:
+  name: agent
+  namespace: agents
+spec:
+  type: LoadBalancer
+  selector:
+    app: agent
+  ports:
+    - port: 80
+      targetPort: 8080

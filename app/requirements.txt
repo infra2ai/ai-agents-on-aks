@@ -1,0 +1,5 @@
+azure-identity>=1.19,<2
+fastapi>=0.115,<1
+openai>=2,<3
+tzdata
+uvicorn>=0.32,<1
